@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SANJAI S — Embedded Engineer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&family=Exo+2:wght@300;400;700;900&display=swap" rel="stylesheet">
+<style>
+:root {
+  --hue: 0;
+  --accent: hsl(var(--hue), 100%, 55%);
+  --accent2: hsl(calc(var(--hue) + 40), 100%, 60%);
+  --glow: hsla(var(--hue), 100%, 55%, 0.35);
+  --glow-strong: hsla(var(--hue), 100%, 55%, 0.6);
+  --bg: #020408;
+  --bg2: #050a10;
+  --panel: rgba(5,12,22,0.85);
+  --border: rgba(255,255,255,0.06);
+  --text: #c8d8e8;
+  --text-dim: #607080;
+  --white: #f0f8ff;
+  --font-head: 'Orbitron', sans-serif;
+  --font-mono: 'Share Tech Mono', monospace;
+  --font-body: 'Exo 2', sans-serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth;font-size:16px}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--font-body);
+  overflow-x:hidden;
+}
+
+/* ─── PCB CANVAS ─── */
+#pcb-canvas{position:fixed;inset:0;z-index:-3;opacity:0.55}
+
+/* ─── PARTICLE CANVAS ─── */
+#particle-canvas{position:fixed;inset:0;z-index:-2;pointer-events:none}
+
+/* ─── VIGNETTE ─── */
+.vignette{position:fixed;inset:0;background:radial-gradient(ellipse at center,transparent 40%,rgba(2,4,8,0.85) 100%);z-index:-1;pointer-events:none}
+
+/* ─── SCROLLBAR ─── */
+::-webkit-scrollbar{width:3px}
+::-webkit-scrollbar-track{background:#000}
+::-webkit-scrollbar-thumb{background:var(--accent);border-radius:2px}
+
+/* ─── NAV ─── */
+.nav{position:fixed;top:0;left:0;right:0;z-index:1000;height:68px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;background:rgba(2,4,8,0.8);backdrop-filter:blur(24px);border-bottom:1px solid var(--border);transition:border-color 0.5s}
+.nav.lit{border-bottom-color:var(--accent);box-shadow:0 1px 40px var(--glow)}
+.logo{font-family:var(--font-head);font-size:1rem;font-weight:900;color:var(--white);letter-spacing:5px;position:relative}
+.logo::after{content:'';position:absolute;bottom:-6px;left:0;width:100%;height:1px;background:var(--accent);box-shadow:0 0 10px var(--accent);transform:scaleX(0);transform-origin:left;transition:transform 0.6s}
+.nav.lit .logo::after{transform:scaleX(1)}
+.logo span{color:var(--accent)}
+.nav-links{display:none;gap:36px;list-style:none}
+.nav-links a{font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);text-decoration:none;text-transform:uppercase;letter-spacing:3px;transition:color 0.3s;position:relative;padding-bottom:4px}
+.nav-links a::after{content:'';position:absolute;bottom:0;left:0;width:0;height:1px;background:var(--accent);box-shadow:0 0 8px var(--accent);transition:width 0.3s}
+.nav-links a:hover{color:var(--accent)}
+.nav-links a:hover::after{width:100%}
+.ham{display:flex;flex-direction:column;gap:6px;cursor:pointer;padding:6px}
+.ham span{display:block;height:1.5px;background:var(--accent);transition:all 0.35s;box-shadow:0 0 6px var(--accent)}
+.ham span:nth-child(1){width:28px}
+.ham span:nth-child(2){width:20px}
+.ham span:nth-child(3){width:28px}
+.ham.x span:nth-child(1){transform:rotate(45deg) translate(5px,5px);width:28px}
+.ham.x span:nth-child(2){opacity:0}
+.ham.x span:nth-child(3){transform:rotate(-45deg) translate(5px,-5px);width:28px}
+.drawer{position:fixed;top:0;right:-100%;width:min(300px,82vw);height:100vh;background:rgba(3,7,14,0.98);backdrop-filter:blur(30px);border-left:1px solid var(--accent);z-index:1050;padding:90px 36px 36px;transition:right 0.4s cubic-bezier(0.4,0,0.2,1)}
+.drawer.open{right:0}
+.drawer a{display:block;font-family:var(--font-head);font-size:0.95rem;font-weight:700;color:var(--text-dim);text-decoration:none;text-transform:uppercase;letter-spacing:4px;padding:18px 0;border-bottom:1px solid var(--border);transition:all 0.3s}
+.drawer a:hover{color:var(--accent);padding-left:12px;text-shadow:0 0 14px var(--accent)}
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:1040;opacity:0;pointer-events:none;transition:opacity 0.4s}
+.drawer-bg.show{opacity:1;pointer-events:all}
+
+/* ─── SECTIONS ─── */
+section{position:relative;padding:110px 48px}
+.inner{max-width:1100px;margin:0 auto;width:100%}
+
+/* ─── SECTION LABEL ─── */
+.s-label{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.s-num{font-family:var(--font-mono);font-size:0.7rem;color:var(--accent);letter-spacing:3px}
+.s-line{width:36px;height:1px;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.s-txt{font-family:var(--font-mono);font-size:0.68rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:4px}
+.s-title{font-family:var(--font-head);font-size:clamp(2.2rem,5vw,3.8rem);font-weight:900;color:var(--white);text-transform:uppercase;line-height:0.95;margin-bottom:60px}
+.s-title span{color:var(--accent);text-shadow:0 0 30px var(--accent)}
+
+/* ─── HERO ─── */
+#hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:140px 48px 100px;position:relative;overflow:hidden}
+
+/* Hero circuit corner decorations */
+.circuit-corner{position:absolute;width:120px;height:120px;pointer-events:none}
+.circuit-corner.tl{top:80px;left:30px;border-top:1px solid var(--accent);border-left:1px solid var(--accent);filter:drop-shadow(0 0 6px var(--accent))}
+.circuit-corner.tr{top:80px;right:30px;border-top:1px solid var(--accent);border-right:1px solid var(--accent);filter:drop-shadow(0 0 6px var(--accent))}
+.circuit-corner.bl{bottom:60px;left:30px;border-bottom:1px solid var(--accent);border-left:1px solid var(--accent);filter:drop-shadow(0 0 6px var(--accent))}
+.circuit-corner.br{bottom:60px;right:30px;border-bottom:1px solid var(--accent);border-right:1px solid var(--accent);filter:drop-shadow(0 0 6px var(--accent))}
+
+/* Status bar */
+.hero-status{display:flex;align-items:center;gap:10px;margin-bottom:36px;animation:fadeUp 0.7s ease both}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 12px var(--accent)}50%{opacity:0.5;box-shadow:0 0 4px var(--accent)}}
+.status-txt{font-family:var(--font-mono);font-size:0.72rem;color:var(--text-dim);letter-spacing:4px;text-transform:uppercase}
+
+/* Name */
+.hero-name{font-family:var(--font-head);font-size:clamp(3.5rem,11vw,8.5rem);font-weight:900;line-height:0.88;text-transform:uppercase;color:var(--white);animation:fadeUp 0.7s 0.1s ease both;position:relative;display:inline-block}
+.hero-name .line2{color:var(--accent);text-shadow:0 0 40px var(--accent),0 0 80px var(--glow),0 0 120px var(--glow);display:block;position:relative}
+.hero-name .line2::after{
+  content:attr(data-text);
+  position:absolute;left:0;top:0;
+  color:var(--accent);
+  clip-path:polygon(0 45%,100% 45%,100% 55%,0 55%);
+  transform:translateX(3px);
+  opacity:0.5;
+  animation:glitch 4s infinite;
+}
+@keyframes glitch{
+  0%,90%,100%{transform:translateX(0);opacity:0}
+  91%{transform:translateX(-4px);opacity:0.6;filter:hue-rotate(20deg)}
+  93%{transform:translateX(4px);opacity:0.4}
+  95%{transform:translateX(-2px);opacity:0.7}
+  97%{transform:translateX(2px);opacity:0}
+}
+
+.hero-role{font-family:var(--font-mono);font-size:clamp(0.72rem,1.4vw,0.9rem);color:var(--text-dim);text-transform:uppercase;letter-spacing:5px;margin:20px 0 28px;animation:fadeUp 0.7s 0.2s ease both}
+
+.hero-desc{font-size:1.1rem;color:var(--text-dim);max-width:520px;line-height:1.8;margin-bottom:50px;animation:fadeUp 0.7s 0.3s ease both}
+.hero-desc strong{color:var(--white);font-weight:700}
+
+.hero-btns{display:flex;flex-wrap:wrap;gap:16px;animation:fadeUp 0.7s 0.4s ease both}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 36px;font-family:var(--font-head);font-size:0.7rem;font-weight:700;text-decoration:none;text-transform:uppercase;letter-spacing:3px;cursor:pointer;transition:all 0.3s;position:relative;overflow:hidden}
+.btn::before{content:'';position:absolute;inset:0;transform:translateX(-105%);transition:transform 0.4s cubic-bezier(0.4,0,0.2,1)}
+.btn:hover::before{transform:translateX(0)}
+.btn-a{background:var(--accent);color:#000;border:1px solid var(--accent);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.btn-a::before{background:rgba(255,255,255,0.15)}
+.btn-a:hover{box-shadow:0 0 30px var(--glow),0 0 60px var(--glow);color:#000}
+.btn-b{background:transparent;color:var(--white);border:1px solid rgba(255,255,255,0.2);clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px))}
+.btn-b::before{background:var(--panel)}
+.btn-b:hover{border-color:var(--accent);color:var(--accent)}
+
+/* Hero stats */
+.hero-stats{position:absolute;bottom:60px;right:48px;display:none;flex-direction:column;gap:24px;align-items:flex-end}
+.stat-item{text-align:right}
+.stat-num{font-family:var(--font-head);font-size:2rem;font-weight:900;color:var(--accent);text-shadow:0 0 20px var(--accent);display:block;line-height:1}
+.stat-lbl{font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:3px}
+
+/* Scroll hint */
+.scroll-hint{position:absolute;bottom:40px;left:48px;display:flex;align-items:center;gap:14px;animation:fadeUp 1s 0.9s ease both;opacity:0.6}
+.scroll-hint span{font-family:var(--font-mono);font-size:0.62rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:4px}
+.scroll-line{width:56px;height:1px;background:linear-gradient(to right,var(--accent),transparent)}
+.scroll-arrow{width:20px;height:30px;border:1px solid var(--text-dim);border-radius:10px;position:relative;margin-left:8px}
+.scroll-arrow::after{content:'';position:absolute;top:5px;left:50%;transform:translateX(-50%);width:3px;height:6px;border-radius:2px;background:var(--accent);animation:scrollBob 2s ease infinite}
+@keyframes scrollBob{0%{top:5px;opacity:1}80%{top:14px;opacity:0}100%{top:5px;opacity:0}}
+
+/* Floating chip decorations */
+.chip{position:absolute;border:1px solid;font-family:var(--font-mono);font-size:0.55rem;padding:6px 10px;text-transform:uppercase;letter-spacing:2px;opacity:0.25;pointer-events:none;animation:chipFloat 6s ease-in-out infinite;display:none}
+.chip1{top:22%;right:5%;border-color:var(--accent);color:var(--accent);animation-delay:0s}
+.chip2{top:55%;right:2%;border-color:var(--text-dim);color:var(--text-dim);animation-delay:2s}
+.chip3{top:35%;right:8%;border-color:var(--accent2);color:var(--accent2);animation-delay:4s}
+@keyframes chipFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+
+/* ─── ABOUT ─── */
+#about{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%)}
+.about-wrap{display:grid;grid-template-columns:1fr;gap:60px;align-items:start}
+.photo-block{position:relative;max-width:320px}
+.photo-block img{width:100%;display:block;filter:grayscale(15%) contrast(1.1) brightness(0.9);transition:filter 0.5s}
+.photo-block:hover img{filter:grayscale(0%) contrast(1.15)}
+.photo-frame-outer{position:absolute;inset:0;border:1px solid var(--accent);transform:translate(14px,14px);z-index:-1;animation:framePulse 3s ease-in-out infinite}
+@keyframes framePulse{0%,100%{box-shadow:0 0 15px var(--glow)}50%{box-shadow:0 0 35px var(--glow-strong)}}
+.photo-scan{position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(to right,transparent,var(--accent),transparent);animation:scan 3s linear infinite;opacity:0.6}
+@keyframes scan{0%{top:0;opacity:0.8}100%{top:100%;opacity:0}}
+.photo-badge{position:absolute;bottom:-18px;right:-18px;background:var(--accent);color:#000;font-family:var(--font-head);font-size:0.6rem;font-weight:700;padding:10px 14px;letter-spacing:2px;text-transform:uppercase;box-shadow:0 0 20px var(--glow)}
+.about-text p{font-size:1.05rem;line-height:1.85;color:var(--text-dim);margin-bottom:18px}
+.about-text p strong{color:var(--white)}
+.skill-tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.skill-tag{font-family:var(--font-mono);font-size:0.68rem;color:var(--accent);border:1px solid var(--accent);padding:7px 16px;text-transform:uppercase;letter-spacing:2px;background:rgba(0,0,0,0.4);position:relative;overflow:hidden;cursor:pointer;transition:all 0.3s}
+.skill-tag::before{content:'';position:absolute;inset:0;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform 0.3s;z-index:-1}
+.skill-tag:hover{color:#000;text-shadow:none}
+.skill-tag:hover::before{transform:scaleX(1)}
+
+/* ─── EXPERIENCE ─── */
+#experience{background:var(--bg2)}
+.timeline{padding-left:36px;position:relative}
+.timeline::before{content:'';position:absolute;left:0;top:0;bottom:0;width:1px;background:linear-gradient(to bottom,var(--accent),var(--accent2),transparent)}
+.tl-item{position:relative;padding-bottom:64px;opacity:0;transform:translateX(-24px);transition:opacity 0.6s cubic-bezier(0.4,0,0.2,1),transform 0.6s cubic-bezier(0.4,0,0.2,1)}
+.tl-item.in{opacity:1;transform:translateX(0)}
+.tl-item:last-child{padding-bottom:0}
+.tl-dot{position:absolute;left:-43px;top:2px;width:16px;height:16px;border:2px solid var(--accent);background:var(--bg);border-radius:50%;box-shadow:0 0 16px var(--accent),0 0 4px var(--accent) inset;animation:dotPulse 2s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{box-shadow:0 0 8px var(--accent)}50%{box-shadow:0 0 20px var(--glow-strong),0 0 6px var(--accent) inset}}
+.tl-year{font-family:var(--font-mono);font-size:0.68rem;color:var(--accent);letter-spacing:4px;text-transform:uppercase;margin-bottom:8px}
+.tl-role{font-family:var(--font-head);font-size:1.4rem;font-weight:700;color:var(--white);margin-bottom:4px}
+.tl-co{font-family:var(--font-mono);font-size:0.7rem;color:var(--text-dim);letter-spacing:2px;margin-bottom:18px}
+.tl-desc{font-size:1rem;color:var(--text-dim);line-height:1.75;max-width:620px;padding:20px 24px;border-left:2px solid var(--accent);background:rgba(255,255,255,0.02)}
+
+/* ─── HARDWARE ─── */
+#hardware{background:var(--bg);padding:0}
+.hw-header{padding:110px 48px 0;max-width:1100px;margin:0 auto}
+.hw-grid{display:grid;grid-template-columns:repeat(2,1fr);margin-top:50px}
+.hw-card{position:relative;overflow:hidden;aspect-ratio:1;cursor:pointer}
+.hw-card img{width:100%;height:100%;object-fit:cover;filter:grayscale(70%) brightness(0.4);transition:all 0.6s cubic-bezier(0.4,0,0.2,1);transform:scale(1.05)}
+.hw-card:hover img{filter:grayscale(0%) brightness(0.55);transform:scale(1.0)}
+.hw-overlay{position:absolute;inset:0;background:linear-gradient(to top,rgba(2,4,8,0.98) 0%,rgba(2,4,8,0.3) 50%,transparent 100%);transition:all 0.4s}
+.hw-card:hover .hw-overlay{background:linear-gradient(to top,rgba(2,4,8,0.98) 0%,rgba(2,4,8,0.5) 60%,rgba(0,0,0,0.1) 100%)}
+.hw-content{position:absolute;bottom:0;left:0;right:0;padding:24px}
+.hw-title{font-family:var(--font-head);font-size:0.85rem;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:3px;margin-bottom:2px}
+.hw-sub{font-family:var(--font-mono);font-size:0.58rem;color:var(--accent);text-transform:uppercase;letter-spacing:3px;opacity:0;transform:translateY(8px);transition:all 0.4s}
+.hw-card:hover .hw-sub{opacity:1;transform:translateY(0)}
+.hw-border{position:absolute;inset:0;border:1px solid transparent;transition:border-color 0.4s}
+.hw-card:hover .hw-border{border-color:var(--accent);box-shadow:0 0 30px var(--glow) inset}
+.hw-volt{position:absolute;bottom:0;left:0;height:2px;width:0;background:var(--accent);box-shadow:0 0 12px var(--accent);transition:width 0.6s cubic-bezier(0.4,0,0.2,1)}
+.hw-card:hover .hw-volt{width:100%}
+
+/* ─── PROJECTS ─── */
+#projects{background:var(--bg2)}
+.proj-grid{display:grid;grid-template-columns:1fr;gap:24px}
+.proj-card{background:var(--panel);border:1px solid var(--border);padding:38px;position:relative;overflow:hidden;clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));opacity:0;transform:translateY(30px);transition:opacity 0.6s,transform 0.6s,border-color 0.4s}
+.proj-card.in{opacity:1;transform:translateY(0)}
+.proj-card:hover{border-color:var(--accent)}
+.proj-card::before{content:'';position:absolute;top:0;right:0;width:0;height:0;border-style:solid;border-width:0 22px 22px 0;border-color:transparent var(--accent) transparent transparent}
+.proj-card::after{content:'';position:absolute;bottom:0;left:0;width:0;height:0;border-style:solid;border-width:22px 0 0 22px;border-color:transparent transparent transparent var(--accent);opacity:0.4}
+.proj-scan{position:absolute;inset:0;background:linear-gradient(180deg,transparent 0%,rgba(255,255,255,0.02) 50%,transparent 100%);background-size:100% 8px;animation:projScan 3s linear infinite;opacity:0;transition:opacity 0.3s;pointer-events:none}
+.proj-card:hover .proj-scan{opacity:1}
+@keyframes projScan{0%{background-position:0 0}100%{background-position:0 100px}}
+.proj-num{font-family:var(--font-mono);font-size:0.62rem;color:var(--text-dim);letter-spacing:4px;text-transform:uppercase;margin-bottom:14px}
+.proj-title{font-family:var(--font-head);font-size:1.5rem;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:1px;margin-bottom:14px}
+.proj-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:22px}
+.proj-tag{font-family:var(--font-mono);font-size:0.62rem;color:var(--accent);border:1px solid var(--accent);padding:4px 12px;text-transform:uppercase;letter-spacing:2px;opacity:0.7}
+.proj-desc{font-size:0.98rem;color:var(--text-dim);line-height:1.75}
+
+/* ─── CONTACT ─── */
+#contact{background:var(--bg);text-align:center}
+.contact-sub{font-size:1.05rem;color:var(--text-dim);max-width:440px;margin:0 auto 60px;line-height:1.75}
+.c-links{display:flex;flex-direction:column;gap:16px;max-width:500px;margin:0 auto 80px}
+.c-link{display:flex;align-items:center;gap:22px;background:var(--panel);border:1px solid var(--border);padding:20px 28px;text-decoration:none;color:var(--white);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));transition:all 0.35s;position:relative;overflow:hidden}
+.c-link::before{content:'';position:absolute;inset:0;background:linear-gradient(90deg,var(--glow),transparent);transform:translateX(-100%);transition:transform 0.4s}
+.c-link:hover{border-color:var(--accent);transform:translateX(8px)}
+.c-link:hover::before{transform:translateX(0)}
+.c-link svg{width:24px;height:24px;fill:var(--accent);flex-shrink:0;filter:drop-shadow(0 0 6px var(--accent))}
+.c-link-lbl{font-family:var(--font-mono);font-size:0.6rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:2px;text-align:left;display:block;margin-bottom:2px}
+.c-link-val{font-size:1rem;color:var(--white);text-align:left;font-weight:600}
+.footer-line{border-top:1px solid var(--border);padding-top:40px;font-family:var(--font-mono);font-size:0.62rem;color:var(--text-dim);letter-spacing:4px;text-transform:uppercase}
+.footer-line span{color:var(--accent)}
+
+/* ─── REVEAL ─── */
+.reveal{opacity:0;transform:translateY(36px);transition:opacity 0.7s cubic-bezier(0.4,0,0.2,1),transform 0.7s cubic-bezier(0.4,0,0.2,1)}
+.reveal.in{opacity:1;transform:translateY(0)}
+.d1{transition-delay:0.1s}.d2{transition-delay:0.2s}.d3{transition-delay:0.3s}.d4{transition-delay:0.4s}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:translateY(0)}}
+
+/* ─── RESPONSIVE ─── */
+@media(min-width:768px){
+  .nav-links{display:flex}
+  .ham{display:none}
+  .about-wrap{grid-template-columns:300px 1fr}
+  .proj-grid{grid-template-columns:1fr 1fr}
+  .hw-grid{grid-template-columns:repeat(3,1fr)}
+  .hero-stats{display:flex}
+  .chip1,.chip2,.chip3{display:block}
+}
+@media(min-width:1100px){
+  .hw-grid{grid-template-columns:repeat(6,1fr)}
+}
+@media(max-width:768px){
+  section{padding:80px 24px}
+  .hw-header{padding:80px 24px 0}
+  #hero{padding:120px 24px 80px}
+}
+</style>
+</head>
+<body>
+
+<!-- Canvases -->
+<canvas id="pcb-canvas"></canvas>
+<canvas id="particle-canvas"></canvas>
+<div class="vignette"></div>
+
+<!-- NAV -->
+<nav class="nav" id="mainNav">
+  <div class="logo">S<span>.</span>SANJAI</div>
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#experience">Experience</a></li>
+    <li><a href="#hardware">Hardware</a></li>
+    <li><a href="#projects">Projects</a></li>
+    <li><a href="#contact">Contact</a></li>
+  </ul>
+  <div class="ham" id="ham" onclick="toggleNav()">
+    <span></span><span></span><span></span>
+  </div>
+</nav>
+<div class="drawer-bg" id="drawerBg" onclick="toggleNav()"></div>
+<div class="drawer" id="drawer">
+  <a href="#about" onclick="toggleNav()">About</a>
+  <a href="#experience" onclick="toggleNav()">Experience</a>
+  <a href="#hardware" onclick="toggleNav()">Hardware</a>
+  <a href="#projects" onclick="toggleNav()">Projects</a>
+  <a href="#contact" onclick="toggleNav()">Contact</a>
+</div>
+
+<!-- HERO -->
+<section id="hero">
+  <div class="circuit-corner tl"></div>
+  <div class="circuit-corner tr"></div>
+  <div class="circuit-corner bl"></div>
+  <div class="circuit-corner br"></div>
+  <div class="chip chip1">[ ESP8266 ]</div>
+  <div class="chip chip2">[ PLC CTRL ]</div>
+  <div class="chip chip3">[ UART/SPI ]</div>
+
+  <div class="inner" style="position:relative;z-index:2">
+    <div class="hero-status">
+      <div class="status-dot"></div>
+      <span class="status-txt">Available for opportunities</span>
+    </div>
+    <div class="hero-name">
+      SANJAI
+      <span class="line2" data-text="S.">S.</span>
+    </div>
+    <div class="hero-role" id="heroRole">Electrical Maintenance Technician</div>
+    <p class="hero-desc">
+      Bridging heavy machinery with precise embedded logic.<br>
+      Expert in <strong>PLC, IoT,</strong> and <strong>Industrial Maintenance</strong>.
+    </p>
+    <div class="hero-btns">
+      <a href="#contact" class="btn btn-a">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
+        Get In Touch
+      </a>
+      <a href="#projects" class="btn btn-b">View Projects</a>
+    </div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat-item"><span class="stat-num" data-target="4">0</span><span class="stat-lbl">Years Exp.</span></div>
+    <div class="stat-item"><span class="stat-num" data-target="2">0</span><span class="stat-lbl">Companies</span></div>
+    <div class="stat-item"><span class="stat-num" data-target="6">0</span><span class="stat-lbl">Tech Stack</span></div>
+  </div>
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <div class="scroll-line"></div>
+    <div class="scroll-arrow"></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about">
+  <div class="inner">
+    <div class="s-label reveal"><span class="s-num">01</span><div class="s-line"></div><span class="s-txt">About Me</span></div>
+    <div class="s-title reveal d1">About <span>Me</span></div>
+    <div class="about-wrap">
+      <div class="photo-block reveal d1">
+        <img src="Sanjai.jpg" alt="Sanjai S">
+        <div class="photo-frame-outer"></div>
+        <div class="photo-scan"></div>
+        <div class="photo-badge">EEE · CIT Coimbatore</div>
+      </div>
+      <div class="about-text">
+        <p class="reveal d2">Diligent <strong>Diploma Engineer</strong> with hands-on experience in the Manufacturing Industry. Proficient in <strong>CAD</strong> and <strong>Embedded Automation</strong>. Strong problem-solving skills and the ability to deliver under high-pressure environments.</p>
+        <p class="reveal d3">Currently pursuing B.E. in EEE at <strong>CIT Coimbatore</strong> while working as an Electrical Maintenance Technician at <strong>ELGI Equipments</strong>. Proven ability to manage project timelines and apply engineering principles to deliver reliable, production-grade solutions.</p>
+        <div class="skill-tags reveal d4">
+          <span class="skill-tag">PLC Systems</span>
+          <span class="skill-tag">Embedded C</span>
+          <span class="skill-tag">IoT</span>
+          <span class="skill-tag">CAD</span>
+          <span class="skill-tag">Panel Wiring</span>
+          <span class="skill-tag">UART/SPI/I2C</span>
+          <span class="skill-tag">Arduino</span>
+          <span class="skill-tag">ESP8266</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EXPERIENCE -->
+<section id="experience">
+  <div class="inner">
+    <div class="s-label reveal"><span class="s-num">02</span><div class="s-line"></div><span class="s-txt">Career Path</span></div>
+    <div class="s-title reveal d1">Career <span>Timeline</span></div>
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-year">2025 — Present</div>
+        <div class="tl-role">Electrical Maintenance Technician</div>
+        <div class="tl-co">ELGI Equipments · Sri Bright Electricals</div>
+        <div class="tl-desc">Managed plant-wide electrical systems including machines, panels, and utilities. Performed preventive and breakdown maintenance to minimize downtime. Installed industrial wiring and control components across production lines.</div>
+      </div>
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-year">2021 — 2024</div>
+        <div class="tl-role">Trainee Engineer</div>
+        <div class="tl-co">Hyundai Mobis</div>
+        <div class="tl-desc">Worked in Cockpit and Front Electronic Module (FEM) division. Assembled audio and steering units for Hyundai/Kia platforms. Resolved technical difficulties using systematic logical thinking.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- HARDWARE -->
+<div id="hardware">
+  <div class="hw-header">
+    <div class="s-label reveal"><span class="s-num">03</span><div class="s-line"></div><span class="s-txt">Tech Stack</span></div>
+    <div class="s-title reveal d1">Hardware <span>Arsenal</span></div>
+  </div>
+  <div class="hw-grid">
+    <div class="hw-card"><img src="https://images.pexels.com/photos/343457/pexels-photo-343457.jpeg?auto=compress&cs=tinysrgb&w=600" alt="PIC16F877A"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">PIC16F877A</div><div class="hw-sub">Microcontroller</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+    <div class="hw-card"><img src="https://images.pexels.com/photos/163100/circuit-circuit-board-resistor-computer-163100.jpeg?auto=compress&cs=tinysrgb&w=600" alt="AT89C51"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">AT89C51</div><div class="hw-sub">8051 Series</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+    <div class="hw-card"><img src="https://images.pexels.com/photos/3913025/pexels-photo-3913025.jpeg?auto=compress&cs=tinysrgb&w=600" alt="ESP8266"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">ESP8266</div><div class="hw-sub">IoT / Wi-Fi</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+    <div class="hw-card"><img src="https://cdn.pixabay.com/photo/2017/03/23/12/32/arduino-2168193_1280.png" alt="Arduino"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">Arduino Uno</div><div class="hw-sub">Prototyping</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+    <div class="hw-card"><img src="https://images.pexels.com/photos/1181467/pexels-photo-1181467.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Protocols"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">UART/SPI/I2C</div><div class="hw-sub">Protocols</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+    <div class="hw-card"><img src="https://images.pexels.com/photos/257736/pexels-photo-257736.jpeg?auto=compress&cs=tinysrgb&w=600" alt="Panel Wiring"><div class="hw-overlay"></div><div class="hw-content"><div class="hw-title">Panel Wiring</div><div class="hw-sub">Industrial</div></div><div class="hw-border"></div><div class="hw-volt"></div></div>
+  </div>
+</div>
+
+<!-- PROJECTS -->
+<section id="projects">
+  <div class="inner">
+    <div class="s-label reveal"><span class="s-num">04</span><div class="s-line"></div><span class="s-txt">Portfolio</span></div>
+    <div class="s-title reveal d1">Featured <span>Work</span></div>
+    <div class="proj-grid">
+      <div class="proj-card">
+        <div class="proj-scan"></div>
+        <div class="proj-num">PROJECT — 01</div>
+        <div class="proj-title">IoT Home Automation</div>
+        <div class="proj-tags"><span class="proj-tag">ESP8266</span><span class="proj-tag">Blynk</span><span class="proj-tag">NodeMCU</span></div>
+        <p class="proj-desc">Remote control of high-voltage appliances using NodeMCU and Blynk platform. Enables real-time energy monitoring and smart scheduling from any mobile device globally.</p>
+      </div>
+      <div class="proj-card">
+        <div class="proj-scan"></div>
+        <div class="proj-num">PROJECT — 02</div>
+        <div class="proj-title">Traffic Light Control</div>
+        <div class="proj-tags"><span class="proj-tag">AT89C51</span><span class="proj-tag">Embedded C</span></div>
+        <p class="proj-desc">Intelligent density-based traffic signaling system that dynamically adjusts signal timing based on real-time vehicle load detection — reducing urban congestion significantly.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contact">
+  <div class="inner">
+    <div class="s-label reveal" style="justify-content:center"><span class="s-num">05</span><div class="s-line"></div><span class="s-txt">Contact</span></div>
+    <div class="s-title reveal d1" style="text-align:center">Get In <span>Touch</span></div>
+    <p class="contact-sub reveal d2">Open to collaborations, freelance embedded work, and industrial automation opportunities.</p>
+    <div class="c-links">
+      <a href="mailto:sanjai2520@gmail.com" class="c-link reveal d1">
+        <svg viewBox="0 0 24 24"><path d="M20,8L12,13L4,8V6L12,11L20,6M20,4H4C2.89,4 2,4.89 2,6V18A2,2 0 0,0 4,20H20A2,2 0 0,0 22,18V6C22,4.89 21.1,4 20,4Z"/></svg>
+        <div><span class="c-link-lbl">Email</span><span class="c-link-val">sanjai2520@gmail.com</span></div>
+      </a>
+      <a href="https://www.linkedin.com/in/sanjai-s-b1723516a/" target="_blank" class="c-link reveal d2">
+        <svg viewBox="0 0 24 24"><path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z"/></svg>
+        <div><span class="c-link-lbl">LinkedIn</span><span class="c-link-val">linkedin.com/in/sanjai-s</span></div>
+      </a>
+      <a href="https://www.instagram.com/__mr.void__143?igsh=MWlhMTZ0OWZsem91Mg==" target="_blank" class="c-link reveal d3">
+        <svg viewBox="0 0 24 24"><path d="M7.8,2H16.2C19.4,2 22,4.6 22,7.8V16.2A5.8,5.8 0 0,1 16.2,22H7.8C4.6,22 2,19.4 2,16.2V7.8A5.8,5.8 0 0,1 7.8,2M7.6,4A3.6,3.6 0 0,0 4,7.6V16.4C4,18.39 5.61,20 7.6,20H16.4A3.6,3.6 0 0,0 20,16.4V7.6C20,5.61 18.39,4 16.4,4H7.6M17.25,5.5A1.25,1.25 0 0,1 18.5,6.75A1.25,1.25 0 0,1 17.25,8A1.25,1.25 0 0,1 16,6.75A1.25,1.25 0 0,1 17.25,5.5M12,7A5,5 0 0,1 17,12A5,5 0 0,1 12,17A5,5 0 0,1 7,12A5,5 0 0,1 12,7M12,9A3,3 0 0,0 9,12A3,3 0 0,0 12,15A3,3 0 0,0 15,12A3,3 0 0,0 12,9Z"/></svg>
+        <div><span class="c-link-lbl">Instagram</span><span class="c-link-val">@__mr.void__143</span></div>
+      </a>
+    </div>
+    <div class="footer-line reveal">© 2025 <span>Sanjai S.</span> — Embedded Engineer · All Rights Reserved</div>
+  </div>
+</section>
+
+<script>
+/* ══ PCB CIRCUIT CANVAS ══ */
+const pcbCanvas = document.getElementById('pcb-canvas');
+const pcbCtx = pcbCanvas.getContext('2d');
+let W, H;
+function resizePCB() { W = pcbCanvas.width = window.innerWidth; H = pcbCanvas.height = window.innerHeight; buildCircuit(); }
+window.addEventListener('resize', resizePCB);
+
+const GRID = 60;
+let nodes = [], traces = [], pulses = [];
+
+function buildCircuit() {
+  nodes = []; traces = [];
+  const cols = Math.ceil(W / GRID) + 2, rows = Math.ceil(H / GRID) + 2;
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      if (Math.random() < 0.45)
+        nodes.push({ x: c*GRID+(Math.random()-0.5)*12, y: r*GRID+(Math.random()-0.5)*12, r: Math.random()*2.5+1 });
+  for (let i = 0; i < nodes.length; i++)
+    for (let j = i+1; j < nodes.length; j++) {
+      const dx = Math.abs(nodes[j].x-nodes[i].x), dy = Math.abs(nodes[j].y-nodes[i].y);
+      if (dx < GRID*1.8 && dy < GRID*1.8 && Math.random() < 0.18)
+        traces.push({ from: nodes[i], to: nodes[j] });
+    }
+}
+resizePCB();
+setInterval(() => { if (traces.length) pulses.push({ trace: traces[Math.floor(Math.random()*traces.length)], progress: 0, speed: 0.004+Math.random()*0.008 }); }, 120);
+
+function drawPCB() {
+  pcbCtx.clearRect(0,0,W,H);
+  const h = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hue'))||0;
+  traces.forEach(t => {
+    const mid = Math.random()<0.5 ? {x:t.to.x,y:t.from.y} : {x:t.from.x,y:t.to.y};
+    pcbCtx.beginPath(); pcbCtx.moveTo(t.from.x,t.from.y); pcbCtx.lineTo(mid.x,mid.y); pcbCtx.lineTo(t.to.x,t.to.y);
+    pcbCtx.strokeStyle=`hsla(${h},60%,40%,0.18)`; pcbCtx.lineWidth=1; pcbCtx.stroke();
+  });
+  nodes.forEach(n => {
+    pcbCtx.beginPath(); pcbCtx.arc(n.x,n.y,n.r,0,Math.PI*2); pcbCtx.fillStyle=`hsla(${h},70%,50%,0.25)`; pcbCtx.fill();
+    pcbCtx.beginPath(); pcbCtx.arc(n.x,n.y,n.r+2,0,Math.PI*2); pcbCtx.strokeStyle=`hsla(${h},70%,50%,0.12)`; pcbCtx.lineWidth=0.5; pcbCtx.stroke();
+  });
+  pulses = pulses.filter(p => p.progress<=1);
+  pulses.forEach(p => {
+    const t = p.trace, mid = {x:t.to.x,y:t.from.y};
+    const s1 = Math.hypot(mid.x-t.from.x,mid.y-t.from.y), s2 = Math.hypot(t.to.x-mid.x,t.to.y-mid.y);
+    const dist = p.progress*(s1+s2); let px,py;
+    if (dist<=s1) { const r=s1>0?dist/s1:0; px=t.from.x+(mid.x-t.from.x)*r; py=t.from.y+(mid.y-t.from.y)*r; }
+    else { const r=s2>0?(dist-s1)/s2:0; px=mid.x+(t.to.x-mid.x)*r; py=mid.y+(t.to.y-mid.y)*r; }
+    const g=pcbCtx.createRadialGradient(px,py,0,px,py,8);
+    g.addColorStop(0,`hsla(${h},100%,80%,0.9)`); g.addColorStop(0.4,`hsla(${h},100%,55%,0.5)`); g.addColorStop(1,'transparent');
+    pcbCtx.beginPath(); pcbCtx.arc(px,py,8,0,Math.PI*2); pcbCtx.fillStyle=g; pcbCtx.fill();
+    pcbCtx.beginPath(); pcbCtx.arc(px,py,2.5,0,Math.PI*2); pcbCtx.fillStyle=`hsla(${h},100%,90%,0.95)`; pcbCtx.fill();
+    p.progress+=p.speed;
+  });
+  requestAnimationFrame(drawPCB);
+}
+drawPCB();
+
+/* ══ SPARK PARTICLES ══ */
+const pCanvas = document.getElementById('particle-canvas');
+const pCtx = pCanvas.getContext('2d');
+function resizeP() { pCanvas.width=window.innerWidth; pCanvas.height=window.innerHeight; }
+resizeP(); window.addEventListener('resize', resizeP);
+const sparks = Array.from({length:60},()=>newSpark());
+function newSpark(x,y) { return { x:x??Math.random()*window.innerWidth, y:y??Math.random()*window.innerHeight, vx:(Math.random()-0.5)*0.4, vy:(Math.random()-0.5)*0.4-0.1, life:1, decay:0.002+Math.random()*0.003, size:Math.random()*2+0.5, type:Math.random()<0.3?'cross':'dot' }; }
+function drawSparks() {
+  pCtx.clearRect(0,0,pCanvas.width,pCanvas.height);
+  const h=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hue'))||0;
+  sparks.forEach((s,i) => {
+    s.x+=s.vx; s.y+=s.vy; s.life-=s.decay;
+    if(s.life<=0) sparks[i]=newSpark();
+    pCtx.globalAlpha=s.life*0.6; pCtx.fillStyle=`hsl(${h},100%,70%)`; pCtx.shadowColor=`hsl(${h},100%,55%)`; pCtx.shadowBlur=6;
+    if(s.type==='cross') { pCtx.fillRect(s.x-s.size/2,s.y-s.size*2,s.size,s.size*4); pCtx.fillRect(s.x-s.size*2,s.y-s.size/2,s.size*4,s.size); }
+    else { pCtx.beginPath(); pCtx.arc(s.x,s.y,s.size,0,Math.PI*2); pCtx.fill(); }
+  });
+  pCtx.globalAlpha=1; pCtx.shadowBlur=0;
+  requestAnimationFrame(drawSparks);
+}
+drawSparks();
+
+/* ══ SCROLL HUE SHIFT ══ */
+const sections = [
+  {el:document.getElementById('hero'),      hue:0  },
+  {el:document.getElementById('about'),     hue:180},
+  {el:document.getElementById('experience'),hue:265},
+  {el:document.getElementById('hardware'),  hue:38 },
+  {el:document.getElementById('projects'),  hue:130},
+  {el:document.getElementById('contact'),   hue:200},
+];
+function lerpHue(a,b,t) { let d=b-a; if(d>180)d-=360; if(d<-180)d+=360; return a+d*t; }
+function onScroll() {
+  const sy=window.scrollY;
+  document.getElementById('mainNav').classList.toggle('lit',sy>60);
+  for(let i=0;i<sections.length;i++) {
+    const s=sections[i], nx=sections[i+1];
+    const st=s.el.offsetTop, nt=nx?nx.el.offsetTop:document.body.scrollHeight;
+    if(sy>=st-200&&sy<nt-200) {
+      const h=nx?lerpHue(s.hue,nx.hue,Math.max(0,Math.min(1,(sy-st+200)/(nt-st)))):s.hue;
+      document.documentElement.style.setProperty('--hue',h.toFixed(1));
+      break;
+    }
+  }
+}
+window.addEventListener('scroll',onScroll,{passive:true});
+onScroll();
+
+/* ══ INTERSECTION OBSERVER ══ */
+const io=new IntersectionObserver(entries=>{entries.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')});},{threshold:0.1,rootMargin:'0px 0px -50px 0px'});
+document.querySelectorAll('.reveal,.tl-item,.proj-card').forEach(el=>io.observe(el));
+
+/* ══ COUNTER ANIMATION ══ */
+function animateCounters() {
+  document.querySelectorAll('.stat-num[data-target]').forEach(el=>{
+    const target=parseInt(el.dataset.target); let current=0;
+    const step=target/40, timer=setInterval(()=>{
+      current=Math.min(current+step,target); el.textContent=Math.floor(current)+'+';
+      if(current>=target)clearInterval(timer);
+    },40);
+  });
+}
+setTimeout(animateCounters,800);
+
+/* ══ CLICK BURST ══ */
+document.addEventListener('click',e=>{
+  for(let i=0;i<12;i++) sparks.push({x:e.clientX,y:e.clientY,vx:(Math.random()-0.5)*6,vy:(Math.random()-0.5)*6,life:1,decay:0.04+Math.random()*0.04,size:Math.random()*3+1,type:'cross'});
+});
+
+/* ══ NAV TOGGLE ══ */
+function toggleNav() {
+  document.getElementById('drawer').classList.toggle('open');
+  document.getElementById('drawerBg').classList.toggle('show');
+  document.getElementById('ham').classList.toggle('x');
+}
+
+/* ══ TYPING EFFECT ══ */
+const roleEl=document.getElementById('heroRole');
+const roles=['Electrical Maintenance Technician','Embedded Systems Engineer','IoT Developer','PLC Automation Specialist'];
+let ri=0,ci=0,deleting=false;
+function typeRole() {
+  const cur=roles[ri];
+  if(!deleting){roleEl.textContent=cur.slice(0,ci+1);ci++;if(ci===cur.length){deleting=true;setTimeout(typeRole,2200);return;}}
+  else{roleEl.textContent=cur.slice(0,ci-1);ci--;if(ci===0){deleting=false;ri=(ri+1)%roles.length;}}
+  setTimeout(typeRole,deleting?45:85);
+}
+setTimeout(typeRole,1500);
+</script>
+</body>
+</html>
